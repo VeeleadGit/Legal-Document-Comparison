@@ -8,7 +8,7 @@ One-click Azure template for the Contract AI backend used by the Legal Document 
 Documents are read in memory and never stored. The app signs in to SharePoint and Azure OpenAI with its managed
 identity: no app registration, no secrets.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.3%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.3%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.4%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.4%2Finfra%2FcreateUiDefinition.json)
 
 ## Before you click
 
@@ -20,7 +20,7 @@ identity: no app registration, no secrets.
 The form has 3 pages: Basics, AI model, SharePoint. The app's SharePoint permission is granted during deployment, so there is no manual step. After deployment, wait
 5-10 minutes and open the setup check URL from the **Outputs** page.
 
-Full guide: [docs/TEMPLATE.md](docs/TEMPLATE.md)
+Full guide: [docs/TEMPLATE.md](docs/TEMPLATE.md). Installing from the SPFx app instead of the portal: [docs/SPFX-DEPLOY-HANDOVER.md](docs/SPFX-DEPLOY-HANDOVER.md)
 
 ## Endpoints (Function key required)
 

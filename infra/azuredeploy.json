@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "12337753217606697728"
+      "templateHash": "8153947092719852113"
     }
   },
   "parameters": {
@@ -117,11 +117,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.3"
+      "tag": "v1.0.4"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.3"
+      "tag": "v1.0.4"
+    },
+    "$fxv#2": {
+      "repo": "VeeleadGit/Legal-Document-Comparison",
+      "tag": "v1.0.4"
     },
     "library": "LDC_ContractDocuments",
     "newAi": "[equals(parameters('aiMode'), 'new')]",
@@ -524,6 +528,18 @@
     "managedIdentityObjectId": {
       "type": "string",
       "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
+    },
+    "functionAppName": {
+      "type": "string",
+      "value": "[variables('names').func]"
+    },
+    "functionAppResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Web/sites', variables('names').func)]"
+    },
+    "templateVersion": {
+      "type": "string",
+      "value": "[variables('$fxv#2').tag]"
     },
     "permissions": {
       "type": "string",

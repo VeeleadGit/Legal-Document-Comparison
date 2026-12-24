@@ -259,5 +259,9 @@ output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check?code=<key>'
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
 output managedIdentityObjectId string = func.identity.principalId
+// For the SPFx installer: read the key with POST {functionAppResourceId}/host/default/listkeys
+output functionAppName string = func.name
+output functionAppResourceId string = func.id
+output templateVersion string = loadJsonContent('release.json').tag
 output permissions string = 'Granted during deployment: Microsoft Graph Sites.ReadWrite.All and Sites.Manage.All for ${func.name}.'
 output nextSteps string = 'Wait 5-10 minutes for the permissions to take effect, open the setup check URL with the key, then give the API URL and key to the SPFx app settings.'
