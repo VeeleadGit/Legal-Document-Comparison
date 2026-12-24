@@ -1,12 +1,11 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "languageVersion": "2.0",
   "contentVersion": "1.0.0.0",
   "metadata": {
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "8659531561353281766"
+      "templateHash": "8353188679949066037"
     }
   },
   "parameters": {
@@ -107,13 +106,6 @@
         "description": "site = this site only (Sites.Selected, plus one site grant); all = all sites (Sites.ReadWrite.All + Sites.Manage.All)."
       }
     },
-    "grantGraphPermission": {
-      "type": "bool",
-      "defaultValue": false,
-      "metadata": {
-        "description": "Tick only if the person deploying is a Global Admin or Privileged Role Admin: grants the Graph permission automatically."
-      }
-    },
     "packageUri": {
       "type": "string",
       "defaultValue": "[format('https://github.com/{0}/releases/download/{1}/ldc-backend.zip', variables('$fxv#0').repo, variables('$fxv#1').tag)]",
@@ -129,11 +121,11 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.0"
+      "tag": "v1.0.1"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.0"
+      "tag": "v1.0.1"
     },
     "library": "LDC_ContractDocuments",
     "newAi": "[equals(parameters('aiMode'), 'new')]",
@@ -159,18 +151,11 @@
       "openAiUser": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd"
     },
     "graphRoles": "[if(equals(parameters('sharePointAccess'), 'all'), createArray('9492366f-7969-46a4-8d15-ed1a20078fff', '0c0bf378-bf22-4481-8f81-9e89a9b4960a'), createArray('883ea226-0bf2-4a8f-9f9d-92c9162a727d'))]",
-    "roleLines": "[if(parameters('grantGraphPermission'), '', format('$g = Get-MgServicePrincipal -Filter \"appId eq ''00000003-0000-0000-c000-000000000000''\"; {0}; ', join(map(variables('graphRoles'), lambda('r', format('New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $g.Id -AppRoleId {0}', lambdaVariables('r')))), '; ')))]",
-    "siteLine": "[if(equals(parameters('sharePointAccess'), 'site'), format('$site = Get-MgSite -SiteId ''{0}:{1}''; New-MgSitePermission -SiteId $site.Id -BodyParameter @{{roles=@(''manage''); grantedToIdentities=@(@{{application=@{{id=$mi.AppId; displayName=$mi.DisplayName}}}})}}', variables('spHost'), variables('spPath')), '')]",
-    "needsAdmin": "[or(not(parameters('grantGraphPermission')), equals(parameters('sharePointAccess'), 'site'))]"
+    "roleLines": "[format('$g = Get-MgServicePrincipal -Filter \"appId eq ''00000003-0000-0000-c000-000000000000''\"; {0}; ', join(map(variables('graphRoles'), lambda('r', format('New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $g.Id -AppRoleId {0}', lambdaVariables('r')))), '; '))]",
+    "siteLine": "[if(equals(parameters('sharePointAccess'), 'site'), format('$site = Get-MgSite -SiteId ''{0}:{1}''; New-MgSitePermission -SiteId $site.Id -BodyParameter @{{roles=@(''manage''); grantedToIdentities=@(@{{application=@{{id=$mi.AppId; displayName=$mi.DisplayName}}}})}}', variables('spHost'), variables('spPath')), '')]"
   },
-  "imports": {
-    "microsoftGraphV1": {
-      "provider": "MicrosoftGraph",
-      "version": "1.0.0"
-    }
-  },
-  "resources": {
-    "storage": {
+  "resources": [
+    {
       "type": "Microsoft.Storage/storageAccounts",
       "apiVersion": "2023-05-01",
       "name": "[variables('names').storage]",
@@ -186,23 +171,23 @@
         "supportsHttpsTrafficOnly": true
       }
     },
-    "blobSvc": {
+    {
       "type": "Microsoft.Storage/storageAccounts/blobServices",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}', variables('names').storage, 'default')]",
       "dependsOn": [
-        "storage"
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
       ]
     },
-    "container": {
+    {
       "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}/{2}', variables('names').storage, 'default', variables('deployContainer'))]",
       "dependsOn": [
-        "blobSvc"
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('names').storage, 'default')]"
       ]
     },
-    "law": {
+    {
       "type": "Microsoft.OperationalInsights/workspaces",
       "apiVersion": "2023-09-01",
       "name": "[variables('names').law]",
@@ -214,7 +199,7 @@
         "retentionInDays": 30
       }
     },
-    "appi": {
+    {
       "type": "Microsoft.Insights/components",
       "apiVersion": "2020-02-02",
       "name": "[variables('names').appi]",
@@ -226,10 +211,10 @@
         "DisableLocalAuth": true
       },
       "dependsOn": [
-        "law"
+        "[resourceId('Microsoft.OperationalInsights/workspaces', variables('names').law)]"
       ]
     },
-    "aoai": {
+    {
       "condition": "[variables('newAi')]",
       "type": "Microsoft.CognitiveServices/accounts",
       "apiVersion": "2024-10-01",
@@ -245,7 +230,7 @@
         "disableLocalAuth": true
       }
     },
-    "modelA": {
+    {
       "condition": "[variables('newAi')]",
       "type": "Microsoft.CognitiveServices/accounts/deployments",
       "apiVersion": "2024-10-01",
@@ -262,10 +247,10 @@
         }
       },
       "dependsOn": [
-        "aoai"
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]"
       ]
     },
-    "modelB": {
+    {
       "condition": "[and(variables('newAi'), not(variables('oneModel')))]",
       "type": "Microsoft.CognitiveServices/accounts/deployments",
       "apiVersion": "2024-10-01",
@@ -282,11 +267,11 @@
         }
       },
       "dependsOn": [
-        "aoai",
-        "modelA"
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', variables('names').aoai, if(variables('newAi'), parameters('partAModel'), 'unused'))]"
       ]
     },
-    "plan": {
+    {
       "type": "Microsoft.Web/serverfarms",
       "apiVersion": "2024-04-01",
       "name": "[variables('names').plan]",
@@ -300,7 +285,7 @@
         "reserved": true
       }
     },
-    "func": {
+    {
       "type": "Microsoft.Web/sites",
       "apiVersion": "2024-04-01",
       "name": "[variables('names').func]",
@@ -316,7 +301,7 @@
           "deployment": {
             "storage": {
               "type": "blobContainer",
-              "value": "[format('{0}{1}', reference('storage').primaryEndpoints.blob, variables('deployContainer'))]",
+              "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), '2023-05-01').primaryEndpoints.blob, variables('deployContainer'))]",
               "authentication": {
                 "type": "SystemAssignedIdentity"
               }
@@ -342,22 +327,22 @@
         }
       },
       "dependsOn": [
-        "plan",
-        "storage"
+        "[resourceId('Microsoft.Web/serverfarms', variables('names').plan)]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
       ]
     },
-    "settings": {
+    {
       "type": "Microsoft.Web/sites/config",
       "apiVersion": "2024-04-01",
       "name": "[format('{0}/{1}', variables('names').func, 'appsettings')]",
       "properties": {
         "AzureWebJobsStorage__accountName": "[variables('names').storage]",
         "AzureWebJobsStorage__credential": "managedidentity",
-        "APPLICATIONINSIGHTS_CONNECTION_STRING": "[reference('appi').ConnectionString]",
+        "APPLICATIONINSIGHTS_CONNECTION_STRING": "[reference(resourceId('Microsoft.Insights/components', variables('names').appi), '2020-02-02').ConnectionString]",
         "APPLICATIONINSIGHTS_AUTHENTICATION_STRING": "Authorization=AAD",
         "SHAREPOINT_SITE_URL": "[variables('cleanSiteUrl')]",
         "SHAREPOINT_LIBRARY": "[variables('library')]",
-        "AZURE_OPENAI_ENDPOINT": "[if(variables('newAi'), reference('aoai').endpoint, reference('existingAi').outputs.endpoint.value)]",
+        "AZURE_OPENAI_ENDPOINT": "[if(variables('newAi'), reference(resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai), '2024-10-01').endpoint, reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), parameters('existingAoaiResourceGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role'), '2025-04-01').outputs.endpoint.value)]",
         "AZURE_OPENAI_DEPLOYMENT": "[if(variables('newAi'), parameters('partAModel'), parameters('existingPartADeployment'))]",
         "AZURE_OPENAI_COMPARE_DEPLOYMENT": "[if(variables('newAi'), parameters('partBModel'), parameters('existingPartBDeployment'))]",
         "AZURE_OPENAI_API_VERSION": "[parameters('aoaiApiVersion')]",
@@ -365,14 +350,14 @@
         "AI_CONCURRENCY": "3"
       },
       "dependsOn": [
-        "aoai",
-        "appi",
-        "existingAi",
-        "func",
-        "storage"
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
+        "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), parameters('existingAoaiResourceGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role')]",
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
       ]
     },
-    "rStorage": {
+    {
       "copy": {
         "name": "rStorage",
         "count": "[length(createArray(variables('roles').blobOwner, variables('roles').queueContrib, variables('roles').tableContrib))]"
@@ -382,73 +367,47 @@
       "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]",
       "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('names').storage), resourceId('Microsoft.Web/sites', variables('names').func), createArray(variables('roles').blobOwner, variables('roles').queueContrib, variables('roles').tableContrib)[copyIndex()])]",
       "properties": {
-        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', createArray(variables('roles').blobOwner, variables('roles').queueContrib, variables('roles').tableContrib)[copyIndex()])]"
       },
       "dependsOn": [
-        "func",
-        "storage"
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
       ]
     },
-    "rMetrics": {
+    {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
       "name": "[guid(resourceId('Microsoft.Insights/components', variables('names').appi), resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').metricsPublisher)]",
       "properties": {
-        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').metricsPublisher)]"
       },
       "dependsOn": [
-        "appi",
-        "func"
+        "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]"
       ]
     },
-    "rOpenAi": {
+    {
       "condition": "[variables('newAi')]",
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
       "name": "[guid(variables('names').aoai, resourceId('Microsoft.Web/sites', variables('names').func), variables('roles').openAiUser)]",
       "properties": {
-        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
+        "principalId": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal",
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roles').openAiUser)]"
       },
       "dependsOn": [
-        "aoai",
-        "func"
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]"
       ]
     },
-    "graphSp": {
-      "existing": true,
-      "import": "microsoftGraphV1",
-      "type": "Microsoft.Graph/servicePrincipals@v1.0",
-      "properties": {
-        "appId": "00000003-0000-0000-c000-000000000000"
-      }
-    },
-    "graphGrant": {
-      "copy": {
-        "name": "graphGrant",
-        "count": "[length(variables('graphRoles'))]"
-      },
-      "condition": "[parameters('grantGraphPermission')]",
-      "import": "microsoftGraphV1",
-      "type": "Microsoft.Graph/appRoleAssignedTo@v1.0",
-      "properties": {
-        "appRoleId": "[variables('graphRoles')[copyIndex()]]",
-        "principalId": "[reference('func', '2024-04-01', 'full').identity.principalId]",
-        "resourceId": "[reference('graphSp').id]"
-      },
-      "dependsOn": [
-        "func",
-        "graphSp"
-      ]
-    },
-    "code": {
+    {
       "type": "Microsoft.Web/sites/extensions",
       "apiVersion": "2024-04-01",
       "name": "[format('{0}/{1}', variables('names').func, 'onedeploy')]",
@@ -457,13 +416,13 @@
         "remoteBuild": false
       },
       "dependsOn": [
-        "container",
-        "func",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('names').storage, 'default', variables('deployContainer'))]",
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]",
         "rStorage",
-        "settings"
+        "[resourceId('Microsoft.Web/sites/config', variables('names').func, 'appsettings')]"
       ]
     },
-    "existingAi": {
+    {
       "condition": "[not(variables('newAi'))]",
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
@@ -480,7 +439,7 @@
             "value": "[parameters('existingAoaiName')]"
           },
           "principalId": {
-            "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
+            "value": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]"
           }
         },
         "template": {
@@ -526,18 +485,18 @@
         }
       },
       "dependsOn": [
-        "func"
+        "[resourceId('Microsoft.Web/sites', variables('names').func)]"
       ]
     }
-  },
+  ],
   "outputs": {
     "apiBaseUrl": {
       "type": "string",
-      "value": "[format('https://{0}/api', reference('func').defaultHostName)]"
+      "value": "[format('https://{0}/api', reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01').defaultHostName)]"
     },
     "setupCheckUrl": {
       "type": "string",
-      "value": "[format('https://{0}/api/setup/check?code=<key>', reference('func').defaultHostName)]"
+      "value": "[format('https://{0}/api/setup/check?code=<key>', reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01').defaultHostName)]"
     },
     "keyLocation": {
       "type": "string",
@@ -545,11 +504,11 @@
     },
     "managedIdentityObjectId": {
       "type": "string",
-      "value": "[reference('func', '2024-04-01', 'full').identity.principalId]"
+      "value": "[reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId]"
     },
     "adminStep": {
       "type": "string",
-      "value": "[if(variables('needsAdmin'), format('A Global Admin runs this once in PowerShell (Install-Module Microsoft.Graph first): Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All,Sites.FullControl.All; $mi = Get-MgServicePrincipal -ServicePrincipalId {0}; {1}{2}', reference('func', '2024-04-01', 'full').identity.principalId, variables('roleLines'), variables('siteLine')), 'None: the SharePoint permission was granted during deployment.')]"
+      "value": "[format('A Global Admin runs this once in PowerShell (Install-Module Microsoft.Graph first): Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All,Sites.FullControl.All; $mi = Get-MgServicePrincipal -ServicePrincipalId {0}; {1}{2}', reference(resourceId('Microsoft.Web/sites', variables('names').func), '2024-04-01', 'full').identity.principalId, variables('roleLines'), variables('siteLine'))]"
     },
     "nextSteps": {
       "type": "string",

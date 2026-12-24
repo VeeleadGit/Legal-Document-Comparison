@@ -1,7 +1,8 @@
 // Contract AI backend (Part A clause standards + Part B contract check): one-click template.
 // Same-tenant only: the Function App signs in to SharePoint and Azure OpenAI with its managed identity.
 // Build: az bicep build --file infra/main.bicep --outfile infra/azuredeploy.json
-extension microsoftGraphV1
+// The SharePoint (Microsoft Graph) permission is granted after deployment by a Global Admin, with the command in
+// the adminStep output. It is not done inside the template: reading Entra ID during deployment fails for non-admins.
 
 // ---------- form inputs ----------
 @description('Short name used in every resource name: 3-10 lowercase letters or digits.')
@@ -40,9 +41,6 @@ param siteUrl string
 @description('site = this site only (Sites.Selected, plus one site grant); all = all sites (Sites.ReadWrite.All + Sites.Manage.All).')
 @allowed(['site', 'all'])
 param sharePointAccess string = 'site'
-
-@description('Tick only if the person deploying is a Global Admin or Privileged Role Admin: grants the Graph permission automatically.')
-param grantGraphPermission bool = false
 
 // ---------- fixed for this product (not shown in the form) ----------
 @description('Code package installed into the Function App. Set from infra/release.json when the template is built.')
@@ -240,17 +238,6 @@ var graphRoles = sharePointAccess == 'all'
       '883ea226-0bf2-4a8f-9f9d-92c9162a727d' // Sites.Selected (access only where granted)
     ]
 
-resource graphSp 'Microsoft.Graph/servicePrincipals@v1.0' existing = {
-  appId: '00000003-0000-0000-c000-000000000000'
-}
-resource graphGrant 'Microsoft.Graph/appRoleAssignedTo@v1.0' = [
-  for roleId in graphRoles: if (grantGraphPermission) {
-    appRoleId: roleId
-    principalId: func.identity.principalId
-    resourceId: graphSp.id
-  }
-]
-
 // ---------- code ----------
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
   parent: func
@@ -260,19 +247,14 @@ resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
 }
 
 // ---------- what the person sees on the Outputs page ----------
-var roleLines = grantGraphPermission
-  ? ''
-  : '$g = Get-MgServicePrincipal -Filter "appId eq \'00000003-0000-0000-c000-000000000000\'"; ${join(map(graphRoles, r => 'New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $g.Id -AppRoleId ${r}'), '; ')}; '
+var roleLines = '$g = Get-MgServicePrincipal -Filter "appId eq \'00000003-0000-0000-c000-000000000000\'"; ${join(map(graphRoles, r => 'New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $g.Id -AppRoleId ${r}'), '; ')}; '
 var siteLine = sharePointAccess == 'site'
   ? '$site = Get-MgSite -SiteId \'${spHost}:${spPath}\'; New-MgSitePermission -SiteId $site.Id -BodyParameter @{roles=@(\'manage\'); grantedToIdentities=@(@{application=@{id=$mi.AppId; displayName=$mi.DisplayName}})}'
   : ''
-var needsAdmin = !grantGraphPermission || sharePointAccess == 'site'
 
 output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check?code=<key>'
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
 output managedIdentityObjectId string = func.identity.principalId
-output adminStep string = needsAdmin
-  ? 'A Global Admin runs this once in PowerShell (Install-Module Microsoft.Graph first): Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All,Sites.FullControl.All; $mi = Get-MgServicePrincipal -ServicePrincipalId ${func.identity.principalId}; ${roleLines}${siteLine}'
-  : 'None: the SharePoint permission was granted during deployment.'
+output adminStep string = 'A Global Admin runs this once in PowerShell (Install-Module Microsoft.Graph first): Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All,Sites.FullControl.All; $mi = Get-MgServicePrincipal -ServicePrincipalId ${func.identity.principalId}; ${roleLines}${siteLine}'
 output nextSteps string = 'Wait 5 minutes after the admin step, open the setup check URL with the key, then give the API URL and key to the SPFx app settings.'

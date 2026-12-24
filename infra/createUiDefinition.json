@@ -7,7 +7,11 @@
       "isWizard": true,
       "basics": {
         "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.",
-        "location": { "label": "Region", "toolTip": "Where the Function App and the AI run. Page 2 lists only models offered in this region.", "visible": true }
+        "location": {
+          "label": "Region",
+          "toolTip": "Where the Function App and the AI run. Page 2 lists only models offered in this region.",
+          "visible": true
+        }
       }
     },
     "basics": [
@@ -17,7 +21,11 @@
         "label": "Short name",
         "toolTip": "Used in every resource name, for example func-contoso-ab12cd.",
         "placeholder": "contoso",
-        "constraints": { "required": true, "regex": "^[a-z0-9]{3,10}$", "validationMessage": "3 to 10 lowercase letters or digits." }
+        "constraints": {
+          "required": true,
+          "regex": "^[a-z0-9]{3,10}$",
+          "validationMessage": "3 to 10 lowercase letters or digits."
+        }
       }
     ],
     "steps": [
@@ -33,8 +41,14 @@
             "toolTip": "Build a new AI service in this resource group, or point the app at one the company already pays for.",
             "constraints": {
               "allowedValues": [
-                { "label": "Create a new Azure OpenAI", "value": "new" },
-                { "label": "Use my existing Azure OpenAI", "value": "existing" }
+                {
+                  "label": "Create a new Azure OpenAI",
+                  "value": "new"
+                },
+                {
+                  "label": "Use my existing Azure OpenAI",
+                  "value": "existing"
+                }
               ],
               "required": true
             }
@@ -68,11 +82,11 @@
                 "name": "partB",
                 "type": "Microsoft.Common.DropDown",
                 "label": "Model for Part B (checking contracts)",
-                "toolTip": "Pick the same model as Part A to create only one deployment. Part B compares numbers and conditions, so do not pick a nano model.",
+                "toolTip": "Pick the same model as Part A to create only one deployment. Nano models are not listed: Part B compares numbers and conditions.",
                 "filter": true,
                 "constraints": {
                   "required": true,
-                  "allowedValues": "[map(filter(steps('ai').newAi.models.value, (m) => and(equals(m.kind, 'OpenAI'), equals(m.model.capabilities.chatCompletion, 'true'), equals(m.model.lifecycleStatus, 'GenerallyAvailable'), not(contains(m.model.name, 'audio')), not(contains(m.model.name, 'realtime')), not(contains(m.model.name, 'router')))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}')))]"
+                  "allowedValues": "[map(filter(steps('ai').newAi.models.value, (m) => and(equals(m.kind, 'OpenAI'), equals(m.model.capabilities.chatCompletion, 'true'), equals(m.model.lifecycleStatus, 'GenerallyAvailable'), not(contains(m.model.name, 'audio')), not(contains(m.model.name, 'realtime')), not(contains(m.model.name, 'router')), not(contains(m.model.name, 'nano')))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}')))]"
                 }
               },
               {
@@ -88,7 +102,10 @@
               {
                 "name": "quotaInfo",
                 "type": "Microsoft.Common.InfoBox",
-                "options": { "style": "Info", "text": "If the deployment stops with a quota error, request model quota for this region or choose another region on page 1." }
+                "options": {
+                  "style": "Info",
+                  "text": "If the deployment stops with a quota error, request model quota for this region or choose another region on page 1."
+                }
               }
             ]
           },
@@ -104,7 +121,12 @@
                 "label": "Existing Azure OpenAI resource",
                 "toolTip": "The app gets the \"Cognitive Services OpenAI User\" role on it, so no key is needed.",
                 "resourceType": "Microsoft.CognitiveServices/accounts",
-                "options": { "filter": { "subscription": "onBasics", "location": "all" } }
+                "options": {
+                  "filter": {
+                    "subscription": "onBasics",
+                    "location": "all"
+                  }
+                }
               },
               {
                 "name": "deployments",
@@ -137,7 +159,10 @@
               {
                 "name": "existingInfo",
                 "type": "Microsoft.Common.InfoBox",
-                "options": { "style": "Warning", "text": "You must be Owner or User Access Administrator on that AI resource. The app shares its speed limit with the company's other apps." }
+                "options": {
+                  "style": "Warning",
+                  "text": "You must be Owner or User Access Administrator on that AI resource. The app shares its speed limit with the company's other apps."
+                }
               }
             ]
           }
@@ -167,23 +192,25 @@
             "toolTip": "This site only: the app can open only the site above (Sites.Selected). All sites: simpler, but the app could read every site in the company.",
             "constraints": {
               "allowedValues": [
-                { "label": "This site only (recommended)", "value": "site" },
-                { "label": "All sites", "value": "all" }
+                {
+                  "label": "This site only (recommended)",
+                  "value": "site"
+                },
+                {
+                  "label": "All sites",
+                  "value": "all"
+                }
               ],
               "required": true
             }
           },
           {
-            "name": "grantGraph",
-            "type": "Microsoft.Common.CheckBox",
-            "label": "I am a Global Admin: grant the SharePoint permission automatically",
-            "toolTip": "Leave unticked otherwise. The final page then shows one PowerShell command for an admin to run."
-          },
-          {
-            "name": "siteOnlyInfo",
+            "name": "adminInfo",
             "type": "Microsoft.Common.InfoBox",
-            "visible": "[equals(steps('sharepoint').access, 'site')]",
-            "options": { "style": "Info", "text": "'This site only' always needs one PowerShell command by a Global Admin after deployment (shown on the Outputs page), because Azure cannot grant a single site during deployment." }
+            "options": {
+              "style": "Info",
+              "text": "After deployment, a Global Admin runs one PowerShell command (shown on the deployment's Outputs page) to let the app open SharePoint. The person deploying does not need to be an admin."
+            }
           }
         ]
       }
@@ -203,8 +230,7 @@
       "existingPartADeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partA, '')]",
       "existingPartBDeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partB, '')]",
       "siteUrl": "[steps('sharepoint').siteUrl]",
-      "sharePointAccess": "[steps('sharepoint').access]",
-      "grantGraphPermission": "[steps('sharepoint').grantGraph]"
+      "sharePointAccess": "[steps('sharepoint').access]"
     }
   }
 }

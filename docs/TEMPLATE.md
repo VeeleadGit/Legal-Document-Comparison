@@ -46,6 +46,9 @@ the new link. Redeploying it into the same resource group updates the app in pla
 - The SPFx app and its list template are installed on the SharePoint site
   (`LDC_ContractStandards`, `LDC_AppSettings`, `LDC_ClassificationRules`, library `LDC_ContractDocuments`).
 - The person clicking is Owner (or Contributor + User Access Administrator) on the Azure subscription.
+- A Global Admin is available after deployment to run one PowerShell command.
+- When the portal asks "Do you trust the authors' code?", choose **Yes**: the form looks up the models offered in
+  your region. With **No** the model lists stay empty.
 - New AI service: model quota in the chosen region (new subscriptions often have none: request it first).
 - Existing AI service: the person clicking is Owner or User Access Administrator on that resource.
 
@@ -60,14 +63,13 @@ the new link. Redeploying it into the same resource group updates the app in pla
 | AI model | Resource + deployments (existing) | Which AI the app calls. It gets the OpenAI User role there |
 | SharePoint | Site address | The only value that differs per customer |
 | SharePoint | Access: this site only / all sites | `Sites.Selected` + one site grant, or `Sites.ReadWrite.All` + `Sites.Manage.All` |
-| SharePoint | "I am a Global Admin" | Grants the Graph permission during deployment |
 
 Fixed, never asked: list and library names, 20 MB file limit, 3 AI calls at a time, code version.
 
 ### After deployment
 1. Open the deployment's **Outputs** page.
-2. If `adminStep` is not "None", a Global Admin runs that PowerShell command once
-   (`Install-Module Microsoft.Graph` first). "This site only" always needs it.
+2. A Global Admin runs the `adminStep` PowerShell command once (`Install-Module Microsoft.Graph` first).
+   It lets the app open SharePoint. The person who deployed does not need to be an admin.
 3. Wait 5 minutes, then open `setupCheckUrl` with the key from `keyLocation`
    (Function App > Functions > App keys > default). Every check should be `ok: true`. On first run it also
    creates the backend's own lists, `LDC_Clauses` and `LDC_ProcessingRuns`.
