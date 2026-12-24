@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.49.2.45890",
-      "templateHash": "8353188679949066037"
+      "templateHash": "1734881183649592296"
     }
   },
   "parameters": {
@@ -121,14 +121,15 @@
   "variables": {
     "$fxv#0": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.1"
+      "tag": "v1.0.2"
     },
     "$fxv#1": {
       "repo": "VeeleadGit/Legal-Document-Comparison",
-      "tag": "v1.0.1"
+      "tag": "v1.0.2"
     },
     "library": "LDC_ContractDocuments",
     "newAi": "[equals(parameters('aiMode'), 'new')]",
+    "existingAiGroup": "[if(empty(parameters('existingAoaiResourceGroup')), resourceGroup().name, parameters('existingAoaiResourceGroup'))]",
     "oneModel": "[equals(parameters('partBModel'), parameters('partAModel'))]",
     "suffix": "[take(uniqueString(resourceGroup().id), 6)]",
     "names": {
@@ -342,7 +343,7 @@
         "APPLICATIONINSIGHTS_AUTHENTICATION_STRING": "Authorization=AAD",
         "SHAREPOINT_SITE_URL": "[variables('cleanSiteUrl')]",
         "SHAREPOINT_LIBRARY": "[variables('library')]",
-        "AZURE_OPENAI_ENDPOINT": "[if(variables('newAi'), reference(resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai), '2024-10-01').endpoint, reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), parameters('existingAoaiResourceGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role'), '2025-04-01').outputs.endpoint.value)]",
+        "AZURE_OPENAI_ENDPOINT": "[if(variables('newAi'), reference(resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai), '2024-10-01').endpoint, reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), variables('existingAiGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role'), '2025-04-01').outputs.endpoint.value)]",
         "AZURE_OPENAI_DEPLOYMENT": "[if(variables('newAi'), parameters('partAModel'), parameters('existingPartADeployment'))]",
         "AZURE_OPENAI_COMPARE_DEPLOYMENT": "[if(variables('newAi'), parameters('partBModel'), parameters('existingPartBDeployment'))]",
         "AZURE_OPENAI_API_VERSION": "[parameters('aoaiApiVersion')]",
@@ -352,7 +353,7 @@
       "dependsOn": [
         "[resourceId('Microsoft.CognitiveServices/accounts', variables('names').aoai)]",
         "[resourceId('Microsoft.Insights/components', variables('names').appi)]",
-        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), parameters('existingAoaiResourceGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role')]",
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('existingAoaiSubscriptionId'), variables('existingAiGroup')), 'Microsoft.Resources/deployments', 'existing-aoai-role')]",
         "[resourceId('Microsoft.Web/sites', variables('names').func)]",
         "[resourceId('Microsoft.Storage/storageAccounts', variables('names').storage)]"
       ]
@@ -428,7 +429,7 @@
       "apiVersion": "2025-04-01",
       "name": "existing-aoai-role",
       "subscriptionId": "[parameters('existingAoaiSubscriptionId')]",
-      "resourceGroup": "[parameters('existingAoaiResourceGroup')]",
+      "resourceGroup": "[variables('existingAiGroup')]",
       "properties": {
         "expressionEvaluationOptions": {
           "scope": "inner"

@@ -8,7 +8,7 @@ One-click Azure template for the Contract AI backend used by the Legal Document 
 Documents are read in memory and never stored. The app signs in to SharePoint and Azure OpenAI with its managed
 identity: no app registration, no secrets.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.1%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.1%2Finfra%2FcreateUiDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.2%2Finfra%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2FVeeleadGit%2FLegal-Document-Comparison%2Fv1.0.2%2Finfra%2FcreateUiDefinition.json)
 
 ## Before you click
 

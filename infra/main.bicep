@@ -49,6 +49,8 @@ param aoaiApiVersion string = '2024-10-21'
 
 var library = 'LDC_ContractDocuments'
 var newAi = aiMode == 'new'
+// Never empty: with a new AI the existing-AI module is skipped, but ARM still needs a valid ID for it.
+var existingAiGroup = empty(existingAoaiResourceGroup) ? resourceGroup().name : existingAoaiResourceGroup
 var oneModel = partBModel == partAModel
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var names = {
@@ -137,7 +139,7 @@ resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
 // Existing AI: give the app the OpenAI User role there and read its endpoint.
 module existingAi 'modules/aoai-role.bicep' = if (!newAi) {
   name: 'existing-aoai-role'
-  scope: resourceGroup(existingAoaiSubscriptionId, existingAoaiResourceGroup)
+  scope: resourceGroup(existingAoaiSubscriptionId, existingAiGroup)
   params: {
     aoaiName: existingAoaiName
     principalId: func.identity.principalId
