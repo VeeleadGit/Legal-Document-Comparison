@@ -1,0 +1,210 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": true,
+      "basics": {
+        "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.",
+        "location": { "label": "Region", "toolTip": "Where the Function App and the AI run. Page 2 lists only models offered in this region.", "visible": true }
+      }
+    },
+    "basics": [
+      {
+        "name": "appName",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Short name",
+        "toolTip": "Used in every resource name, for example func-contoso-ab12cd.",
+        "placeholder": "contoso",
+        "constraints": { "required": true, "regex": "^[a-z0-9]{3,10}$", "validationMessage": "3 to 10 lowercase letters or digits." }
+      }
+    ],
+    "steps": [
+      {
+        "name": "ai",
+        "label": "AI model",
+        "elements": [
+          {
+            "name": "mode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "AI service",
+            "defaultValue": "Create a new Azure OpenAI",
+            "toolTip": "Build a new AI service in this resource group, or point the app at one the company already pays for.",
+            "constraints": {
+              "allowedValues": [
+                { "label": "Create a new Azure OpenAI", "value": "new" },
+                { "label": "Use my existing Azure OpenAI", "value": "existing" }
+              ],
+              "required": true
+            }
+          },
+          {
+            "name": "newAi",
+            "type": "Microsoft.Common.Section",
+            "label": "New AI service",
+            "visible": "[equals(steps('ai').mode, 'new')]",
+            "elements": [
+              {
+                "name": "models",
+                "type": "Microsoft.Solutions.ArmApiControl",
+                "request": {
+                  "method": "GET",
+                  "path": "[concat(subscription().id, '/providers/Microsoft.CognitiveServices/locations/', location(), '/models?api-version=2024-10-01')]"
+                }
+              },
+              {
+                "name": "partA",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Model for Part A (drafting standards)",
+                "toolTip": "Only chat models offered in the chosen region are listed. A current mini model is enough.",
+                "filter": true,
+                "constraints": {
+                  "required": true,
+                  "allowedValues": "[map(filter(steps('ai').newAi.models.value, (m) => and(equals(m.kind, 'OpenAI'), equals(m.model.capabilities.chatCompletion, 'true'), equals(m.model.lifecycleStatus, 'GenerallyAvailable'), not(contains(m.model.name, 'audio')), not(contains(m.model.name, 'realtime')), not(contains(m.model.name, 'router')))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}')))]"
+                }
+              },
+              {
+                "name": "partB",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Model for Part B (checking contracts)",
+                "toolTip": "Pick the same model as Part A to create only one deployment. Part B compares numbers and conditions, so do not pick a nano model.",
+                "filter": true,
+                "constraints": {
+                  "required": true,
+                  "allowedValues": "[map(filter(steps('ai').newAi.models.value, (m) => and(equals(m.kind, 'OpenAI'), equals(m.model.capabilities.chatCompletion, 'true'), equals(m.model.lifecycleStatus, 'GenerallyAvailable'), not(contains(m.model.name, 'audio')), not(contains(m.model.name, 'realtime')), not(contains(m.model.name, 'router')))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}')))]"
+                }
+              },
+              {
+                "name": "capacity",
+                "type": "Microsoft.Common.Slider",
+                "label": "Capacity per model (thousand tokens per minute)",
+                "toolTip": "Speed limit. 50 handles a typical contract in under a minute. You pay per token used, not for capacity.",
+                "min": 10,
+                "max": 300,
+                "defaultValue": 50,
+                "showStepMarkers": false
+              },
+              {
+                "name": "quotaInfo",
+                "type": "Microsoft.Common.InfoBox",
+                "options": { "style": "Info", "text": "If the deployment stops with a quota error, request model quota for this region or choose another region on page 1." }
+              }
+            ]
+          },
+          {
+            "name": "existingAi",
+            "type": "Microsoft.Common.Section",
+            "label": "Existing AI service",
+            "visible": "[equals(steps('ai').mode, 'existing')]",
+            "elements": [
+              {
+                "name": "resource",
+                "type": "Microsoft.Solutions.ResourceSelector",
+                "label": "Existing Azure OpenAI resource",
+                "toolTip": "The app gets the \"Cognitive Services OpenAI User\" role on it, so no key is needed.",
+                "resourceType": "Microsoft.CognitiveServices/accounts",
+                "options": { "filter": { "subscription": "onBasics", "location": "all" } }
+              },
+              {
+                "name": "deployments",
+                "type": "Microsoft.Solutions.ArmApiControl",
+                "request": {
+                  "method": "GET",
+                  "path": "[concat(steps('ai').existingAi.resource.id, '/deployments?api-version=2024-10-01')]"
+                }
+              },
+              {
+                "name": "partA",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Deployment for Part A",
+                "toolTip": "Drafting standards from templates.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": "[map(steps('ai').existingAi.deployments.value, (d) => parse(concat('{\"label\":\"', d.name, ' (', d.properties.model.name, ')\",\"value\":\"', d.name, '\"}')))]"
+                }
+              },
+              {
+                "name": "partB",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Deployment for Part B",
+                "toolTip": "Checking contracts. The setup check warns if this model cannot return structured JSON.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": "[map(steps('ai').existingAi.deployments.value, (d) => parse(concat('{\"label\":\"', d.name, ' (', d.properties.model.name, ')\",\"value\":\"', d.name, '\"}')))]"
+                }
+              },
+              {
+                "name": "existingInfo",
+                "type": "Microsoft.Common.InfoBox",
+                "options": { "style": "Warning", "text": "You must be Owner or User Access Administrator on that AI resource. The app shares its speed limit with the company's other apps." }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "sharepoint",
+        "label": "SharePoint",
+        "elements": [
+          {
+            "name": "siteUrl",
+            "type": "Microsoft.Common.TextBox",
+            "label": "SharePoint site address",
+            "toolTip": "The site where the SPFx app and its lists are installed. The library and list names are fixed and are not asked.",
+            "placeholder": "https://contoso.sharepoint.com/sites/Legal",
+            "constraints": {
+              "required": true,
+              "regex": "^https://[a-zA-Z0-9-]+\\.sharepoint\\.com/(sites|teams)/[^/?#]+/?$",
+              "validationMessage": "For example https://contoso.sharepoint.com/sites/Legal"
+            }
+          },
+          {
+            "name": "access",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "SharePoint access",
+            "defaultValue": "This site only (recommended)",
+            "toolTip": "This site only: the app can open only the site above (Sites.Selected). All sites: simpler, but the app could read every site in the company.",
+            "constraints": {
+              "allowedValues": [
+                { "label": "This site only (recommended)", "value": "site" },
+                { "label": "All sites", "value": "all" }
+              ],
+              "required": true
+            }
+          },
+          {
+            "name": "grantGraph",
+            "type": "Microsoft.Common.CheckBox",
+            "label": "I am a Global Admin: grant the SharePoint permission automatically",
+            "toolTip": "Leave unticked otherwise. The final page then shows one PowerShell command for an admin to run."
+          },
+          {
+            "name": "siteOnlyInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[equals(steps('sharepoint').access, 'site')]",
+            "options": { "style": "Info", "text": "'This site only' always needs one PowerShell command by a Global Admin after deployment (shown on the Outputs page), because Azure cannot grant a single site during deployment." }
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "appName": "[basics('appName')]",
+      "aiMode": "[steps('ai').mode]",
+      "partAModel": "[if(equals(steps('ai').mode, 'new'), first(split(steps('ai').newAi.partA, '|')), '')]",
+      "partAModelVersion": "[if(equals(steps('ai').mode, 'new'), last(split(steps('ai').newAi.partA, '|')), '')]",
+      "partBModel": "[if(equals(steps('ai').mode, 'new'), first(split(steps('ai').newAi.partB, '|')), '')]",
+      "partBModelVersion": "[if(equals(steps('ai').mode, 'new'), last(split(steps('ai').newAi.partB, '|')), '')]",
+      "modelCapacity": "[steps('ai').newAi.capacity]",
+      "existingAoaiName": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.resource.name, '')]",
+      "existingAoaiResourceGroup": "[if(equals(steps('ai').mode, 'existing'), first(skip(split(steps('ai').existingAi.resource.id, '/'), 4)), '')]",
+      "existingAoaiSubscriptionId": "[if(equals(steps('ai').mode, 'existing'), first(skip(split(steps('ai').existingAi.resource.id, '/'), 2)), subscription().subscriptionId)]",
+      "existingPartADeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partA, '')]",
+      "existingPartBDeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partB, '')]",
+      "siteUrl": "[steps('sharepoint').siteUrl]",
+      "sharePointAccess": "[steps('sharepoint').access]",
+      "grantGraphPermission": "[steps('sharepoint').grantGraph]"
+    }
+  }
+}
