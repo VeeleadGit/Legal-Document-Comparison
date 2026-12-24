@@ -1,8 +1,9 @@
 // Contract AI backend (Part A clause standards + Part B contract check): one-click template.
 // Same-tenant only: the Function App signs in to SharePoint and Azure OpenAI with its managed identity.
 // Build: az bicep build --file infra/main.bicep --outfile infra/azuredeploy.json
-// The SharePoint (Microsoft Graph) permission is granted after deployment by a Global Admin, with the command in
-// the adminStep output. It is not done inside the template: reading Entra ID during deployment fails for non-admins.
+// Deployed by a Global Admin on a paid subscription: every Microsoft Graph permission the app needs is granted
+// during deployment, so there is no manual step afterwards.
+extension microsoftGraphV1
 
 // ---------- form inputs ----------
 @description('Short name used in every resource name: 3-10 lowercase letters or digits.')
@@ -38,9 +39,8 @@ param existingPartBDeployment string = ''
 @description('SharePoint site where the SPFx app and its lists are installed, e.g. https://contoso.sharepoint.com/sites/Legal')
 param siteUrl string
 
-@description('site = this site only (Sites.Selected, plus one site grant); all = all sites (Sites.ReadWrite.All + Sites.Manage.All).')
-@allowed(['site', 'all'])
-param sharePointAccess string = 'site'
+@description('Object ID of the Microsoft Graph service principal in this tenant. Looked up by the portal form while the admin fills it in, so the deployment never has to read Entra ID.')
+param graphServicePrincipalId string
 
 // ---------- fixed for this product (not shown in the form) ----------
 @description('Code package installed into the Function App. Set from infra/release.json when the template is built.')
@@ -64,7 +64,6 @@ var names = {
 var deployContainer = 'app-package'
 var cleanSiteUrl = endsWith(siteUrl, '/') ? take(siteUrl, max(length(siteUrl) - 1, 0)) : siteUrl
 var spHost = split(cleanSiteUrl, '/')[2]
-var spPath = substring(cleanSiteUrl, length('https://${spHost}'))
 
 // ---------- storage (identity-based, no keys) ----------
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -230,15 +229,22 @@ resource rOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (newA
   }
 }
 
-// ---------- Microsoft Graph (SharePoint) permission ----------
-var graphRoles = sharePointAccess == 'all'
-  ? [
-      '9492366f-7969-46a4-8d15-ed1a20078fff' // Sites.ReadWrite.All
-      '0c0bf378-bf22-4481-8f81-9e89a9b4960a' // Sites.Manage.All (creates the backend's two lists)
-    ]
-  : [
-      '883ea226-0bf2-4a8f-9f9d-92c9162a727d' // Sites.Selected (access only where granted)
-    ]
+// ---------- Microsoft Graph permissions (granted during deployment) ----------
+// Application permissions for the app's identity. To give the app more access later (for example mail), add the
+// permission's app role ID here: Mail.Read 810c84a8-4a9e-49e6-bf7d-12d183f40d01, Mail.ReadWrite (drafts)
+// e2a3a72e-5f79-4c64-b1b1-878b674786c9, Mail.Send b633e1c5-b582-4048-a93e-9f11b44c7e96.
+// Check an ID with: az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "appRoles[?value=='<name>'].id" -o tsv
+var graphRoles = [
+  '9492366f-7969-46a4-8d15-ed1a20078fff' // Sites.ReadWrite.All: read documents, read and write list items
+  '0c0bf378-bf22-4481-8f81-9e89a9b4960a' // Sites.Manage.All: create the backend's two lists on first run
+]
+resource graphGrant 'Microsoft.Graph/appRoleAssignedTo@v1.0' = [
+  for roleId in graphRoles: {
+    appRoleId: roleId
+    principalId: func.identity.principalId
+    resourceId: graphServicePrincipalId
+  }
+]
 
 // ---------- code ----------
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
@@ -249,14 +255,9 @@ resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
 }
 
 // ---------- what the person sees on the Outputs page ----------
-var roleLines = '$g = Get-MgServicePrincipal -Filter "appId eq \'00000003-0000-0000-c000-000000000000\'"; ${join(map(graphRoles, r => 'New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -PrincipalId $mi.Id -ResourceId $g.Id -AppRoleId ${r}'), '; ')}; '
-var siteLine = sharePointAccess == 'site'
-  ? '$site = Get-MgSite -SiteId \'${spHost}:${spPath}\'; New-MgSitePermission -SiteId $site.Id -BodyParameter @{roles=@(\'manage\'); grantedToIdentities=@(@{application=@{id=$mi.AppId; displayName=$mi.DisplayName}})}'
-  : ''
-
 output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check?code=<key>'
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
 output managedIdentityObjectId string = func.identity.principalId
-output adminStep string = 'A Global Admin runs this once in PowerShell (Install-Module Microsoft.Graph first): Connect-MgGraph -Scopes AppRoleAssignment.ReadWrite.All,Application.Read.All,Sites.FullControl.All; $mi = Get-MgServicePrincipal -ServicePrincipalId ${func.identity.principalId}; ${roleLines}${siteLine}'
-output nextSteps string = 'Wait 5 minutes after the admin step, open the setup check URL with the key, then give the API URL and key to the SPFx app settings.'
+output permissions string = 'Granted during deployment: Microsoft Graph Sites.ReadWrite.All and Sites.Manage.All for ${func.name}.'
+output nextSteps string = 'Wait 5-10 minutes for the permissions to take effect, open the setup check URL with the key, then give the API URL and key to the SPFx app settings.'

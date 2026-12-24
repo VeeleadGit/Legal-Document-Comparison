@@ -45,8 +45,8 @@ the new link. Redeploying it into the same resource group updates the app in pla
 ### Before clicking
 - The SPFx app and its list template are installed on the SharePoint site
   (`LDC_ContractStandards`, `LDC_AppSettings`, `LDC_ClassificationRules`, library `LDC_ContractDocuments`).
-- The person clicking is Owner (or Contributor + User Access Administrator) on the Azure subscription.
-- A Global Admin is available after deployment to run one PowerShell command.
+- The person clicking is a **Global Admin** (or Privileged Role Administrator) and Owner on a **paid** Azure
+  subscription. The app's Microsoft Graph permissions are granted during deployment: no manual step afterwards.
 - When the portal asks "Do you trust the authors' code?", choose **Yes**: the form looks up the models offered in
   your region. With **No** the model lists stay empty.
 - New AI service: model quota in the chosen region (new subscriptions often have none: request it first).
@@ -62,22 +62,31 @@ the new link. Redeploying it into the same resource group updates the app in pla
 | AI model | Capacity (new) | Speed limit per model, thousand tokens per minute |
 | AI model | Resource + deployments (existing) | Which AI the app calls. It gets the OpenAI User role there |
 | SharePoint | Site address | The only value that differs per customer |
-| SharePoint | Access: this site only / all sites | `Sites.Selected` + one site grant, or `Sites.ReadWrite.All` + `Sites.Manage.All` |
 
 Fixed, never asked: list and library names, 20 MB file limit, 3 AI calls at a time, code version.
 
 ### After deployment
 1. Open the deployment's **Outputs** page.
-2. A Global Admin runs the `adminStep` PowerShell command once (`Install-Module Microsoft.Graph` first).
-   It lets the app open SharePoint. The person who deployed does not need to be an admin.
-3. Wait 5 minutes, then open `setupCheckUrl` with the key from `keyLocation`
+2. Wait 5-10 minutes for the Graph permissions to take effect, then open `setupCheckUrl` with the key from `keyLocation`
    (Function App > Functions > App keys > default). Every check should be `ok: true`. On first run it also
    creates the backend's own lists, `LDC_Clauses` and `LDC_ProcessingRuns`.
-4. Put `apiBaseUrl` and the key into the SPFx app's settings.
+3. Put `apiBaseUrl` and the key into the SPFx app's settings.
 
 ### What it builds
 Function App (Flex Consumption, Node 24) with a system-assigned identity, storage account (no shared keys),
 Application Insights + Log Analytics, and optionally Azure OpenAI (API keys disabled) with one or two model
 deployments. Role assignments: Storage Blob Data Owner, Queue and Table Data Contributor, Monitoring Metrics
-Publisher, Cognitive Services OpenAI User. CORS allows only the SharePoint host. Documents are read in memory and
+Publisher, Cognitive Services OpenAI User. Microsoft Graph application permissions: Sites.ReadWrite.All and
+Sites.Manage.All (granted during deployment). CORS allows only the SharePoint host. Documents are read in memory and
 never stored.
+
+## Adding permissions later (for example mail)
+
+The Graph permissions are one list in `infra/main.bicep` (`graphRoles`). To let the app read mail, create drafts or
+send mail, add the permission's app role ID there, run `npm run template -- <owner>/<repo> <new tag>` and publish
+the new version. Common IDs: Mail.Read `810c84a8-4a9e-49e6-bf7d-12d183f40d01`, Mail.ReadWrite (drafts)
+`e2a3a72e-5f79-4c64-b1b1-878b674786c9`, Mail.Send `b633e1c5-b582-4048-a93e-9f11b44c7e96`.
+
+Application permissions cover the whole tenant (every mailbox, every site). Limiting the app to some mailboxes
+(Exchange RBAC for Applications) or one site (Sites.Selected) is an extra admin step outside the template.
+Features that must act as the signed-in user need delegated permissions and an app registration instead.

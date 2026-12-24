@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.",
+        "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.\n\n**Deploy as a Global Admin** on a paid subscription: the app's SharePoint permission is granted during deployment, with no manual step afterwards.",
         "location": {
           "label": "Region",
           "toolTip": "Where the Function App and the AI run. Page 2 lists only models offered in this region.",
@@ -185,31 +185,19 @@
             }
           },
           {
-            "name": "access",
-            "type": "Microsoft.Common.OptionsGroup",
-            "label": "SharePoint access",
-            "defaultValue": "This site only (recommended)",
-            "toolTip": "This site only: the app can open only the site above (Sites.Selected). All sites: simpler, but the app could read every site in the company.",
-            "constraints": {
-              "allowedValues": [
-                {
-                  "label": "This site only (recommended)",
-                  "value": "site"
-                },
-                {
-                  "label": "All sites",
-                  "value": "all"
-                }
-              ],
-              "required": true
+            "name": "graphSp",
+            "type": "Microsoft.Solutions.GraphApiControl",
+            "request": {
+              "method": "GET",
+              "path": "/v1.0/servicePrincipals(appId='00000003-0000-0000-c000-000000000000')?$select=id"
             }
           },
           {
-            "name": "adminInfo",
+            "name": "permissionInfo",
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "style": "Info",
-              "text": "After deployment, a Global Admin runs one PowerShell command (shown on the deployment's Outputs page) to let the app open SharePoint. The person deploying does not need to be an admin."
+              "text": "The app is granted Microsoft Graph Sites.ReadWrite.All and Sites.Manage.All during deployment (application permissions: the app can open SharePoint sites in this tenant). You must be a Global Admin or Privileged Role Administrator, or the deployment stops at this step."
             }
           }
         ]
@@ -230,7 +218,7 @@
       "existingPartADeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partA, '')]",
       "existingPartBDeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partB, '')]",
       "siteUrl": "[steps('sharepoint').siteUrl]",
-      "sharePointAccess": "[steps('sharepoint').access]"
+      "graphServicePrincipalId": "[steps('sharepoint').graphSp.id]"
     }
   }
 }
