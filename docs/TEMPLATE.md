@@ -1,92 +1,100 @@
-# One-click template (Deploy to Azure)
+# Installing the Contract AI backend
 
 Installs the Contract AI backend (Part A clause standards + Part B contract check) into a customer's Azure
-subscription. Same tenant as their SharePoint only. The app signs in with a managed identity: no app registration,
-no secrets, no API keys.
+subscription, in the same tenant as their SharePoint. The app signs in with a managed identity: no secrets, no API
+keys for Azure services. It can open **only the one SharePoint site** it is installed for.
 
-## Part 1: For us, publishing a version from a Git repo
+There are two ways to install:
 
-The Deploy button needs files the internet can read, so the repo that holds the template must be **public**
-(the deployed code is readable by the customer anyway).
+| Way | Who | Manual work |
+|---|---|---|
+| **Azure setup in the SPFx app** (recommended) | Global Administrator who is Owner of a paid Azure subscription | None |
+| Deploy to Azure button (portal) | Same | Run `infra/site-access.ps1` once, then paste the API URL and key into the SPFx settings |
 
-1. Point the template at the repo and version, and rebuild it:
-   ```bash
-   npm run template -- <owner>/<repo> v1.0.0
-   ```
-   This writes `infra/release.json`, rebuilds `infra/azuredeploy.json` and prints the Deploy link.
-2. Commit, tag and push:
-   ```bash
-   git add -A && git commit -m "Template v1.0.0"
-   git tag v1.0.0
-   git push origin main v1.0.0
-   ```
-3. The `release` workflow (GitHub Actions) checks that the template points at this repo and tag, builds
-   `ldc-backend.zip` (code + Node packages) and attaches it to the GitHub release `v1.0.0`.
-4. Give customers the Deploy link printed in step 1. It looks like:
-   ```
-   https://portal.azure.com/#create/Microsoft.Template/uri/<encoded raw URL of infra/azuredeploy.json at v1.0.0>/createUIDefinitionUri/<encoded raw URL of infra/createUiDefinition.json at v1.0.0>
-   ```
-   As a Markdown button: `[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](<that link>)`
+## Part 1: For us, publishing a version
 
-The link is pinned to a tag, so a customer always gets a tested version. For an update, repeat with `v1.1.0` and send
-the new link. Redeploying it into the same resource group updates the app in place.
+The repo must be **public** (the portal and the installer read files from it; the deployed code is readable by the
+customer anyway). GitHub Pages must be on: Settings → Pages → Deploy from a branch → `main`, folder `/ (root)`.
 
-### How the pieces connect
+1. Rebuild for the new version: `npm run template -- VeeleadGit/Legal-Document-Comparison vX.Y.Z`. Also set
+   `templateUrl` and `templateVersion` in `installer/installer.config.json` to the same tag.
+2. Check: `node <skill>/scripts/template-doctor.js --build` shows no FAIL.
+3. Commit, tag and push (`git tag vX.Y.Z && git push origin main vX.Y.Z`). The `release` workflow checks the template
+   and attaches `ldc-backend.zip` to the release. GitHub Pages publishes the installer page from `main`.
 
 | File | Read by | Purpose |
 |---|---|---|
-| `infra/createUiDefinition.json` | Azure portal | The 3-page form |
-| `infra/azuredeploy.json` | Azure portal | What gets built (compiled from `infra/main.bicep`, never edit by hand) |
+| `installer/` | GitHub Pages → the admin's browser | The installer page the SPFx app opens |
+| `infra/azuredeploy.json` | Azure (installer and portal) | What gets built (compiled from `infra/main.bicep`, never edit by hand) |
+| `infra/createUiDefinition.json` | Azure portal | The portal form |
 | `infra/release.json` | Bicep, at build time | Repo and tag, used for the code package URL |
-| `ldc-backend.zip` (release asset) | the new Function App | The code, installed during deployment |
+| `infra/site-access.ps1` | Global Admin, portal installs only | Gives the app access to its one site |
+| `ldc-backend.zip` (release asset) | The new Function App | The code, installed during deployment |
 
-## Part 2: For the customer, setup guide
+## Part 2: For the customer
 
-### Before clicking
-- The SPFx app and its list template are installed on the SharePoint site
-  (`LDC_ContractStandards`, `LDC_AppSettings`, `LDC_ClassificationRules`, library `LDC_ContractDocuments`).
-- The person clicking is a **Global Admin** (or Privileged Role Administrator) and Owner on a **paid** Azure
-  subscription. The app's Microsoft Graph permissions are granted during deployment: no manual step afterwards.
-- When the portal asks "Do you trust the authors' code?", choose **Yes**: the form looks up the models offered in
-  your region. With **No** the model lists stay empty.
-- New AI service: model quota in the chosen region (new subscriptions often have none: request it first).
-- Existing AI service: the person clicking is Owner or User Access Administrator on that resource.
+### Before you start
+- The SPFx app and its lists are installed on the SharePoint site (`LDC_ContractStandards`, `LDC_AppSettings`,
+  `LDC_ClassificationRules`, library `LDC_ContractDocuments`).
+- You are a **Global Administrator** and **Owner** of a **paid** Azure subscription with Azure OpenAI quota in the
+  region you will pick (free trial subscriptions have none).
+- If your company blocks new apps: approve **Contract AI Installer** first in the Entra admin center → Enterprise
+  applications, or approve it when the sign-in screen asks.
 
-### The form
-| Page | Field | Used for |
-|---|---|---|
-| Basics | Subscription, resource group, region | Where everything is built and billed |
-| Basics | Short name | Part of every resource name |
-| AI model | New or existing Azure OpenAI | Build a new AI service, or reuse the company's own |
-| AI model | Model for Part A / Part B (new) | Drafting standards / checking contracts. Same model = one deployment |
-| AI model | Capacity (new) | Speed limit per model, thousand tokens per minute |
-| AI model | Resource + deployments (existing) | Which AI the app calls. It gets the OpenAI User role there |
-| SharePoint | Site address | The only value that differs per customer |
+### With the SPFx app (recommended)
+1. In the web part, choose **Azure setup**. A window opens.
+2. **Sign in with Microsoft**. The first time, Microsoft asks you to approve "Contract AI Installer" for your
+   organisation: tick the box and choose **Accept**. (It says "unverified": that is expected.)
+3. Pick the subscription, region, a short name and the AI models for Part A and Part B. Only models with free quota
+   are listed. Choose **Install**.
+4. Wait about 10 minutes. The installer creates the Azure resources, gives the app access to this site only, waits
+   until the setup check is green, and saves the API address and key in the SPFx settings. The window then says
+   **Connected** and closes.
 
-Fixed, never asked: list and library names, 20 MB file limit, 3 AI calls at a time, code version.
+If the window closes early, choose **Azure setup** again: it continues where it stopped. Running it again later also
+updates the backend to the newest version.
 
-### After deployment
-1. Open the deployment's **Outputs** page.
-2. Wait 5-10 minutes for the Graph permissions to take effect, then open `setupCheckUrl` with the key from `keyLocation`
-   (Function App > Functions > App keys > default). Every check should be `ok: true`. On first run it also
-   creates the backend's own lists, `LDC_Clauses` and `LDC_ProcessingRuns`.
-3. Put `apiBaseUrl` and the key into the SPFx app's settings.
+### With the Deploy to Azure button
+1. Open the Deploy link of the version, choose **Yes** when the portal asks "Do you trust the authors' code?" (the
+   form looks up the models in your region), fill the form and create.
+2. Before the first install on a subscription that never used alerts, run once:
+   `az provider register --namespace Microsoft.AlertsManagement`
+   (Application Insights adds a "Failure Anomalies" alert rule by itself; without this it fails in a separate small
+   deployment. The backend works either way.)
+3. When it has finished, open the deployment's **Outputs** page and run, as a Global Administrator:
+   ```powershell
+   ./infra/site-access.ps1 -Mode Check -SiteUrl <your site> -FunctionAppName <functionAppName> -Identity <grantTo> -TenantId <your tenant ID>
+   ./infra/site-access.ps1 -Mode Grant  ...same values...
+   ```
+4. Wait 5–10 minutes, open `setupCheckUrl` with the default key (Function App → Functions → App keys) until every
+   check is `ok: true`, then put `apiBaseUrl` and the key into the SPFx settings.
 
 ### What it builds
 Function App (Flex Consumption, Node 24) with a system-assigned identity, storage account (no shared keys),
-Application Insights + Log Analytics, and optionally Azure OpenAI (API keys disabled) with one or two model
-deployments. Role assignments: Storage Blob Data Owner, Queue and Table Data Contributor, Monitoring Metrics
-Publisher, Cognitive Services OpenAI User. Microsoft Graph application permissions: Sites.ReadWrite.All and
-Sites.Manage.All (granted during deployment). CORS allows only the SharePoint host. Documents are read in memory and
-never stored.
+Application Insights + Log Analytics, and Azure OpenAI (API keys disabled) with one or two model deployments (or an
+existing Azure OpenAI resource, portal only). Azure roles: Storage Blob Data Owner, Queue and Table Data Contributor,
+Monitoring Metrics Publisher, Cognitive Services OpenAI User. Microsoft Graph: **Sites.Selected** plus `manage`
+permission on the one site (create the backend's two lists, read documents, read and write list items). CORS allows
+the SharePoint host and the installer page. Documents are read in memory and never stored.
+
+## Updating from an older version (v1.0.4 or earlier)
+
+Older versions granted **Sites.ReadWrite.All** and **Sites.Manage.All** (every site in the tenant). Azure does not
+remove them when the template changes.
+
+- **Azure setup** removes them automatically, after the one-site access works.
+- **By hand** (Global Administrator, after `site-access.ps1 -Mode Grant` and a green setup check):
+  ```powershell
+  Connect-MgGraph -Scopes "AppRoleAssignment.ReadWrite.All","Application.Read.All"
+  $mi = Get-MgServicePrincipal -Filter "displayName eq '<functionAppName>'"
+  Get-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id | Format-Table Id, AppRoleId
+  Remove-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $mi.Id -AppRoleAssignmentId <Id>
+  ```
+  Remove the rows with AppRoleId `9492366f-7969-46a4-8d15-ed1a20078fff` (Sites.ReadWrite.All) and
+  `0c0bf378-bf22-4481-8f81-9e89a9b4960a` (Sites.Manage.All). `site-access.ps1 -Mode Grant` also removes them.
 
 ## Adding permissions later (for example mail)
 
-The Graph permissions are one list in `infra/main.bicep` (`graphRoles`). To let the app read mail, create drafts or
-send mail, add the permission's app role ID there, run `npm run template -- <owner>/<repo> <new tag>` and publish
-the new version. Common IDs: Mail.Read `810c84a8-4a9e-49e6-bf7d-12d183f40d01`, Mail.ReadWrite (drafts)
-`e2a3a72e-5f79-4c64-b1b1-878b674786c9`, Mail.Send `b633e1c5-b582-4048-a93e-9f11b44c7e96`.
-
-Application permissions cover the whole tenant (every mailbox, every site). Limiting the app to some mailboxes
-(Exchange RBAC for Applications) or one site (Sites.Selected) is an extra admin step outside the template.
-Features that must act as the signed-in user need delegated permissions and an app registration instead.
+Add the Microsoft Graph app role to `appRoles` in `installer/installer.config.json` (and to `site-access.ps1` for
+portal installs), publish a new version, and run Azure setup again. Limiting mail to some mailboxes (Exchange RBAC for
+Applications) stays a separate admin step.

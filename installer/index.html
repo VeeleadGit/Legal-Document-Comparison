@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://management.azure.com https://graph.microsoft.com https://*.azurewebsites.net; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Azure setup</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="installer.css">
+<!-- Starter page from the azure-oneclick-template skill. Restyle per product with the design-rules skill. -->
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="product">Azure setup</h1>
+    <p id="site" class="muted"></p>
+  </header>
+
+  <section id="step-signin">
+    <p>Sign in as a Global Administrator of this tenant. The first time, Microsoft asks you to approve the installer
+      for your organisation.</p>
+    <button id="signin" type="button">Sign in with Microsoft</button>
+  </section>
+
+  <section id="step-choose" hidden>
+    <label>Azure subscription <select id="subscription"></select></label>
+    <label>Region <select id="region"></select></label>
+    <div id="project-choices"></div>
+    <p id="summary" class="muted"></p>
+    <button id="install" type="button">Install</button>
+    <button id="resume" type="button" hidden>Resume the unfinished install</button>
+  </section>
+
+  <section id="step-progress" hidden>
+    <ol id="stages"></ol>
+  </section>
+
+  <p id="message" role="status"></p>
+</main>
+<script type="module" src="installer.js"></script>
+</body>
+</html>

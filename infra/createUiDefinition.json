@@ -6,7 +6,7 @@
     "config": {
       "isWizard": true,
       "basics": {
-        "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.\n\n**Deploy as a Global Admin** on a paid subscription: the app's SharePoint permission is granted during deployment, with no manual step afterwards.",
+        "description": "**Contract AI backend**: drafts clause standards from your contract templates (Part A) and checks counterparty contracts against them (Part B). Install the SPFx app and its lists on your SharePoint site first.\n\n**Deploy as Owner** of a paid subscription. Afterwards a Global Administrator gives the app access to its one SharePoint site with a script. The Outputs page says how.",
         "location": {
           "label": "Region",
           "toolTip": "Where the Function App and the AI run. Page 2 lists only models offered in this region.",
@@ -185,19 +185,11 @@
             }
           },
           {
-            "name": "graphSp",
-            "type": "Microsoft.Solutions.GraphApiControl",
-            "request": {
-              "method": "GET",
-              "path": "/v1.0/servicePrincipals(appId='00000003-0000-0000-c000-000000000000')?$select=id"
-            }
-          },
-          {
             "name": "permissionInfo",
             "type": "Microsoft.Common.InfoBox",
             "options": {
               "style": "Info",
-              "text": "The app is granted Microsoft Graph Sites.ReadWrite.All and Sites.Manage.All during deployment (application permissions: the app can open SharePoint sites in this tenant). You must be a Global Admin or Privileged Role Administrator, or the deployment stops at this step."
+              "text": "This deployment gives no SharePoint permission. After it, a Global Administrator runs one script that lets the app open this site only."
             }
           }
         ]
@@ -217,8 +209,7 @@
       "existingAoaiSubscriptionId": "[if(equals(steps('ai').mode, 'existing'), first(skip(split(steps('ai').existingAi.resource.id, '/'), 2)), subscription().subscriptionId)]",
       "existingPartADeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partA, '')]",
       "existingPartBDeployment": "[if(equals(steps('ai').mode, 'existing'), steps('ai').existingAi.partB, '')]",
-      "siteUrl": "[steps('sharepoint').siteUrl]",
-      "graphServicePrincipalId": "[steps('sharepoint').graphSp.id]"
+      "siteUrl": "[steps('sharepoint').siteUrl]"
     }
   }
 }

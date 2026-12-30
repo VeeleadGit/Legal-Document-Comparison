@@ -1,0 +1,30 @@
+{
+  "product": "Contract AI",
+  "clientId": "6a7a0baf-5f18-48dc-bb43-dce9b83d36fa",
+  "templateUrl": "https://raw.githubusercontent.com/VeeleadGit/Legal-Document-Comparison/v1.0.5/infra/azuredeploy.json",
+  "templateVersion": "v1.0.5",
+  "deploymentPrefix": "contract-ai-",
+  "graphScopes": [
+    "https://graph.microsoft.com/User.Read",
+    "https://graph.microsoft.com/Application.Read.All",
+    "https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All",
+    "https://graph.microsoft.com/Sites.FullControl.All"
+  ],
+  "providers": [
+    "Microsoft.Storage",
+    "Microsoft.Web",
+    "Microsoft.Insights",
+    "Microsoft.OperationalInsights",
+    "Microsoft.CognitiveServices",
+    "Microsoft.AlertsManagement"
+  ],
+  "appRoles": ["Sites.Selected"],
+  "removeAppRoles": ["Sites.ReadWrite.All", "Sites.Manage.All", "Sites.FullControl.All"],
+  "siteRole": "manage",
+  "settings": {
+    "list": "LDC_AppSettings",
+    "keyColumn": "Title",
+    "valueColumn": "LDC_SettingValue",
+    "key": "aiBackend"
+  }
+}

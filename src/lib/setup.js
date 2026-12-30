@@ -41,7 +41,7 @@ export async function runSetupCheck() {
 
   const site = await check("SharePoint permission", async () => {
     await getSiteId().catch((e) => {
-      if (e.status === 401 || e.status === 403) throw fail(`The app is not allowed to open the SharePoint site yet. A tenant admin must run the permission command shown on the deployment's Outputs page. ${WAIT}`);
+      if (e.status === 401 || e.status === 403) throw fail(`The app is not allowed to open the SharePoint site yet. A Global Administrator must run Azure setup from the SharePoint app again (or, for portal installs, infra/site-access.ps1). ${WAIT}`);
       if (e.status === 404) throw fail(`The site https://${c.siteHost}${c.sitePath} was not found. Check the site address setting.`);
       throw e;
     });

@@ -1,9 +1,8 @@
 // Contract AI backend (Part A clause standards + Part B contract check): one-click template.
 // Same-tenant only: the Function App signs in to SharePoint and Azure OpenAI with its managed identity.
 // Build: az bicep build --file infra/main.bicep --outfile infra/azuredeploy.json
-// Deployed by a Global Admin on a paid subscription: every Microsoft Graph permission the app needs is granted
-// during deployment, so there is no manual step afterwards.
-extension microsoftGraphV1
+// Deployed by an Owner of a paid subscription. Creates Azure resources only. A Global Administrator then gives the app access
+// to its one SharePoint site (see "SharePoint access" below).
 
 // ---------- form inputs ----------
 @description('Short name used in every resource name: 3-10 lowercase letters or digits.')
@@ -39,8 +38,8 @@ param existingPartBDeployment string = ''
 @description('SharePoint site where the SPFx app and its lists are installed, e.g. https://contoso.sharepoint.com/sites/Legal')
 param siteUrl string
 
-@description('Object ID of the Microsoft Graph service principal in this tenant. Looked up by the portal form while the admin fills it in, so the deployment never has to read Entra ID.')
-param graphServicePrincipalId string
+@description('Address of the installer page (GitHub Pages). Allowed to call the setup check while it installs.')
+param installerOrigin string = 'https://veeleadgit.github.io'
 
 // ---------- fixed for this product (not shown in the form) ----------
 @description('Code package installed into the Function App. Set from infra/release.json when the template is built.')
@@ -51,7 +50,10 @@ var library = 'LDC_ContractDocuments'
 var newAi = aiMode == 'new'
 // Never empty: with a new AI the existing-AI module is skipped, but ARM still needs a valid ID for it.
 var existingAiGroup = empty(existingAoaiResourceGroup) ? resourceGroup().name : existingAoaiResourceGroup
-var oneModel = partBModel == partAModel
+// One deployment only when both name and version are the same.
+var oneModel = partBModel == partAModel && partBModelVersion == partAModelVersion
+// Deployment names must differ when the two parts use different versions of one model.
+var partBDeployment = oneModel ? partAModel : partBModel == partAModel ? '${partBModel}-b' : partBModel
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var names = {
   storage: toLower('st${appName}${suffix}')
@@ -120,7 +122,7 @@ resource modelA 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = 
 }
 resource modelB 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (newAi && !oneModel) {
   parent: aoai
-  name: (newAi && !oneModel) ? partBModel : 'unused-b'
+  name: (newAi && !oneModel) ? partBDeployment : 'unused-b'
   sku: { name: 'GlobalStandard', capacity: modelCapacity }
   properties: { model: { format: 'OpenAI', name: partBModel, version: partBModelVersion } }
   dependsOn: [modelA] // deployments on one account must be created one at a time
@@ -166,7 +168,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
     }
     siteConfig: {
       minTlsVersion: '1.2'
-      cors: { allowedOrigins: ['https://${spHost}'], supportCredentials: false }
+      cors: { allowedOrigins: ['https://${spHost}', installerOrigin], supportCredentials: false }
     }
   }
 }
@@ -184,7 +186,7 @@ resource settings 'Microsoft.Web/sites/config@2024-04-01' = {
     SHAREPOINT_LIBRARY: library
     AZURE_OPENAI_ENDPOINT: newAi ? aoai!.properties.endpoint : existingAi!.outputs.endpoint
     AZURE_OPENAI_DEPLOYMENT: newAi ? partAModel : existingPartADeployment
-    AZURE_OPENAI_COMPARE_DEPLOYMENT: newAi ? partBModel : existingPartBDeployment
+    AZURE_OPENAI_COMPARE_DEPLOYMENT: newAi ? partBDeployment : existingPartBDeployment
     AZURE_OPENAI_API_VERSION: aoaiApiVersion
     MAX_FILE_MB: '20'
     AI_CONCURRENCY: '3'
@@ -229,22 +231,11 @@ resource rOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (newA
   }
 }
 
-// ---------- Microsoft Graph permissions (granted during deployment) ----------
-// Application permissions for the app's identity. To give the app more access later (for example mail), add the
-// permission's app role ID here: Mail.Read 810c84a8-4a9e-49e6-bf7d-12d183f40d01, Mail.ReadWrite (drafts)
-// e2a3a72e-5f79-4c64-b1b1-878b674786c9, Mail.Send b633e1c5-b582-4048-a93e-9f11b44c7e96.
-// Check an ID with: az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "appRoles[?value=='<name>'].id" -o tsv
-var graphRoles = [
-  '9492366f-7969-46a4-8d15-ed1a20078fff' // Sites.ReadWrite.All: read documents, read and write list items
-  '0c0bf378-bf22-4481-8f81-9e89a9b4960a' // Sites.Manage.All: create the backend's two lists on first run
-]
-resource graphGrant 'Microsoft.Graph/appRoleAssignedTo@v1.0' = [
-  for roleId in graphRoles: {
-    appRoleId: roleId
-    principalId: func.identity.principalId
-    resourceId: graphServicePrincipalId
-  }
-]
+// ---------- SharePoint access: NOT granted here ----------
+// This template must never contain Microsoft.Graph resources. Azure asks Entra ID for them with the token of the app that
+// started the deployment, and the token SharePoint gets for Azure may not grant permissions: the whole deployment then ends
+// as Failed, although every resource was created. Access to one site (Sites.Selected plus a permission on that site) cannot be
+// written in Bicep at all. A Global Administrator gives it once, with the script from the SPFx app or infra/site-access.ps1.
 
 // ---------- code ----------
 resource code 'Microsoft.Web/sites/extensions@2024-04-01' = {
@@ -259,9 +250,11 @@ output apiBaseUrl string = 'https://${func.properties.defaultHostName}/api'
 output setupCheckUrl string = 'https://${func.properties.defaultHostName}/api/setup/check?code=<key>'
 output keyLocation string = 'Azure portal > ${func.name} > Functions > App keys > default'
 output managedIdentityObjectId string = func.identity.principalId
+// Read by the SPFx app: the identity that still needs access to the site. Its value fills the administrator script.
+output grantTo string = func.identity.principalId
 // For the SPFx installer: read the key with POST {functionAppResourceId}/host/default/listkeys
 output functionAppName string = func.name
 output functionAppResourceId string = func.id
 output templateVersion string = loadJsonContent('release.json').tag
-output permissions string = 'Granted during deployment: Microsoft Graph Sites.ReadWrite.All and Sites.Manage.All for ${func.name}.'
-output nextSteps string = 'Wait 5-10 minutes for the permissions to take effect, open the setup check URL with the key, then give the API URL and key to the SPFx app settings.'
+output permissions string = 'No SharePoint permission was granted. ${func.name} needs Sites.Selected and full control of ${cleanSiteUrl} only.'
+output nextSteps string = 'A Global Administrator gives the app access to the site: choose Copy script in the SPFx app, or run infra/site-access.ps1 with the grantTo and functionAppName values from this page. Wait 5-10 minutes, then open the setup check URL with the key.'
